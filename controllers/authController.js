@@ -4,7 +4,7 @@ const { body, validationResult } = require('express-validator');
 const User = require('../models/User');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
-const { generateTokens } = require('../utils/generateTokens');
+const { generateTokens, JWT_ALGORITHM, TOKEN_TYPES } = require('../utils/generateTokens');
 const config = require('../config/env');
 
 // ── Validation rule sets ────────────────────────────────────────────────────
@@ -112,8 +112,12 @@ const refresh = asyncHandler(async (req, res) => {
 
   let payload;
   try {
-    payload = jwt.verify(refreshToken, config.jwt.refreshSecret);
+    payload = jwt.verify(refreshToken, config.jwt.refreshSecret, { algorithms: [JWT_ALGORITHM] });
   } catch {
+    throw new AppError('Invalid or expired refresh token', 401);
+  }
+
+  if (payload.type !== TOKEN_TYPES.REFRESH) {
     throw new AppError('Invalid or expired refresh token', 401);
   }
 

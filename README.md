@@ -32,7 +32,7 @@ cp .env.example .env
 | `DB_URI` | **Yes** | MongoDB connection string |
 | `JWT_SECRET` | **Yes** | Secret for signing access tokens (long random string) |
 | `JWT_EXPIRES_IN` | **Yes** | Access token lifetime, e.g. `1h` |
-| `JWT_REFRESH_SECRET` | **Yes** | Secret for signing refresh tokens (different from JWT_SECRET) |
+| `JWT_REFRESH_SECRET` | **Yes** | Secret for signing refresh tokens (must differ from JWT_SECRET — the server refuses to start if they match) |
 | `JWT_REFRESH_EXPIRES_IN` | **Yes** | Refresh token lifetime, e.g. `7d` |
 
 Generate secrets:
