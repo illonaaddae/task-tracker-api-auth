@@ -166,7 +166,7 @@ router.post('/login', strictLimiter, login);
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Error' }
  */
-router.post('/refresh', refresh);
+router.post('/refresh', strictLimiter, refresh);
 
 /**
  * @swagger
