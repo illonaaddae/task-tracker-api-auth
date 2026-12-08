@@ -5,6 +5,7 @@ const User = require('../models/User');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { generateTokens } = require('../utils/generateTokens');
+const { makeToken, issueEmailVerification } = require('../utils/emailVerification');
 const config = require('../config/env');
 
 // ── Validation rule sets ────────────────────────────────────────────────────
@@ -38,16 +39,6 @@ function validationGuard(req) {
   }
 }
 
-/**
- * Generates a plain random token + its SHA-256 hash.
- * Store only the hash; send only the plain token to the user.
- */
-function makeToken() {
-  const plain = crypto.randomBytes(32).toString('hex');
-  const hashed = crypto.createHash('sha256').update(plain).digest('hex');
-  return { plain, hashed };
-}
-
 // ── Controllers ─────────────────────────────────────────────────────────────
 
 const register = [
@@ -60,19 +51,9 @@ const register = [
     const existing = await User.findOne({ email });
     if (existing) throw new AppError('Email already registered', 409);
 
-    const { plain, hashed } = makeToken();
-    const expiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 h
-
-    const user = await User.create({
-      name,
-      email,
-      password,
-      emailVerificationToken: hashed,
-      emailVerificationExpires: expiry,
-    });
-
-    // Stub: replace with real mailer in production
-    console.log(`[AUTH] Verify email link (stub): POST /auth/verify-email  { "token": "${plain}" }`);
+    const user = new User({ name, email, password });
+    issueEmailVerification(user);
+    await user.save();
 
     const tokens = generateTokens(user);
 
@@ -219,4 +200,25 @@ const verifyEmail = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data: { message: 'Email verified successfully' } });
 });
 
-module.exports = { register, login, refresh, logout, forgotPassword, resetPassword, verifyEmail };
+// POST /auth/resend-verification
+const resendVerification = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user.id);
+  if (!user) throw new AppError('User not found', 404);
+  if (user.isVerified) throw new AppError('Email address is already verified', 400);
+
+  issueEmailVerification(user);
+  await user.save({ validateModifiedOnly: true });
+
+  res.status(200).json({ status: 'success', data: { message: 'Verification email sent' } });
+});
+
+module.exports = {
+  register,
+  login,
+  refresh,
+  logout,
+  forgotPassword,
+  resetPassword,
+  verifyEmail,
+  resendVerification,
+};

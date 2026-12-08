@@ -8,6 +8,7 @@ const {
   forgotPassword,
   resetPassword,
   verifyEmail,
+  resendVerification,
 } = require('../controllers/authController');
 const authMiddleware = require('../middleware/authMiddleware');
 const { strictLimiter } = require('../middleware/rateLimiter');
@@ -304,7 +305,8 @@ router.post('/reset-password', strictLimiter, resetPassword);
  *     tags: [Auth]
  *     description: >
  *       Token is valid for 24 hours and single-use. Sets isVerified = true and
- *       clears both token fields on success.
+ *       clears both token fields on success. Task routes and admin routes
+ *       return 403 until the email address is verified.
  *     requestBody:
  *       required: true
  *       content:
@@ -336,5 +338,42 @@ router.post('/reset-password', strictLimiter, resetPassword);
  *             schema: { $ref: '#/components/schemas/Error' }
  */
 router.post('/verify-email', verifyEmail);
+
+/**
+ * @swagger
+ * /auth/resend-verification:
+ *   post:
+ *     summary: Issue a new email verification token for the current user
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
+ *     description: >
+ *       Replaces any outstanding verification token with a new 24 h token and
+ *       stubs the email to the server console.
+ *     responses:
+ *       200:
+ *         description: Verification email sent
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 status: { type: string, example: success }
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     message: { type: string }
+ *       400:
+ *         description: Email address is already verified
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Error' }
+ *       401:
+ *         description: Missing or invalid token
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Error' }
+ */
+router.post('/resend-verification', strictLimiter, authMiddleware, resendVerification);
 
 module.exports = router;
