@@ -27,6 +27,8 @@ const config = {
   port: PORT,
   nodeEnv: NODE_ENV,
   isProduction: NODE_ENV === 'production',
+  // Explicit opt-in only: an unset NODE_ENV is not treated as development here.
+  isDevelopment: process.env.NODE_ENV === 'development',
   db: {
     uri: process.env.DB_URI,
   },
