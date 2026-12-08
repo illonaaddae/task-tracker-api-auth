@@ -106,7 +106,7 @@ Ownership check order: existence first (404), then ownership (403). A user reque
 | POST | `/auth/login` | None | Authenticate; returns user + tokens. Always 401 on any credential failure (no field leak). |
 | POST | `/auth/refresh` | None | Exchange refresh token for new token pair (rotates refresh token). |
 | POST | `/auth/logout` | Bearer | Invalidates all tokens by bumping tokenVersion. |
-| POST | `/auth/forgot-password` | None | Issues time-limited (10 min) reset token; stubs email to console. Always 200. |
+| POST | `/auth/forgot-password` | None | Issues time-limited (10 min) reset token; stubs email to console (token printed only when `NODE_ENV=development` is set explicitly). Always 200. |
 | POST | `/auth/reset-password` | None | Consumes reset token, sets new password, invalidates all sessions. |
 | POST | `/auth/verify-email` | None | Consumes 24 h email verification token; sets `isVerified = true`. |
 

@@ -6,6 +6,7 @@ const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { generateTokens, JWT_ALGORITHM, TOKEN_TYPES } = require('../utils/generateTokens');
 const config = require('../config/env');
+const sendStubEmail = require('../utils/sendStubEmail');
 
 // ── Validation rule sets ────────────────────────────────────────────────────
 
@@ -71,8 +72,11 @@ const register = [
       emailVerificationExpires: expiry,
     });
 
-    // Stub: replace with real mailer in production
-    console.log(`[AUTH] Verify email link (stub): POST /auth/verify-email  { "token": "${plain}" }`);
+    sendStubEmail({
+      to: user.email,
+      subject: 'Verify your email',
+      body: `POST /auth/verify-email  { "token": "${plain}" }`,
+    });
 
     const tokens = generateTokens(user);
 
@@ -165,8 +169,11 @@ const forgotPassword = asyncHandler(async (req, res) => {
   user.passwordResetExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 min
   await user.save({ validateModifiedOnly: true });
 
-  // Stub: replace with real mailer in production
-  console.log(`[AUTH] Password reset link (stub): POST /auth/reset-password  { "token": "${plain}", "password": "<new>" }`);
+  sendStubEmail({
+    to: user.email,
+    subject: 'Reset your password',
+    body: `POST /auth/reset-password  { "token": "${plain}", "password": "<new>" }`,
+  });
 
   res.status(200).json({
     status: 'success',
