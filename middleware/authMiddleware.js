@@ -3,6 +3,7 @@ const User = require('../models/User');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const config = require('../config/env');
+const { JWT_ALGORITHM, TOKEN_TYPES } = require('../utils/generateTokens');
 
 const authMiddleware = asyncHandler(async (req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -14,11 +15,16 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
 
   let payload;
   try {
-    payload = jwt.verify(token, config.jwt.secret);
+    payload = jwt.verify(token, config.jwt.secret, { algorithms: [JWT_ALGORITHM] });
   } catch (err) {
     if (err.name === 'TokenExpiredError') {
       throw new AppError('Token has expired', 401);
     }
+    throw new AppError('Invalid token', 401);
+  }
+
+  // Only access tokens may authenticate requests — never refresh tokens
+  if (payload.type !== TOKEN_TYPES.ACCESS) {
     throw new AppError('Invalid token', 401);
   }
 
