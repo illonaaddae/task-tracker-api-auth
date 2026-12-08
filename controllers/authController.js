@@ -117,19 +117,17 @@ const refresh = asyncHandler(async (req, res) => {
     throw new AppError('Invalid or expired refresh token', 401);
   }
 
-  const user = await User.findById(payload.id);
-  if (!user) throw new AppError('Invalid or expired refresh token', 401);
-
-  // Reject tokens issued before the last logout
-  if (payload.tokenVersion !== user.tokenVersion) {
-    throw new AppError('Invalid or expired refresh token', 401);
-  }
-
-  // Rotate: bump version so consumed refresh token can never be reused.
+  // Rotate atomically: only the request whose tokenVersion still matches can
+  // bump it, so a refresh token can be redeemed at most once, even in parallel.
+  // Tokens issued before the last logout no longer match and are rejected.
   // Side effect: the prior access token is also immediately rejected.
   // Callers must use the new access token returned here.
-  user.tokenVersion += 1;
-  await user.save({ validateModifiedOnly: true });
+  const user = await User.findOneAndUpdate(
+    { _id: payload.id, tokenVersion: payload.tokenVersion },
+    { $inc: { tokenVersion: 1 } },
+    { new: true }
+  );
+  if (!user) throw new AppError('Invalid or expired refresh token', 401);
 
   res.status(200).json({ status: 'success', data: generateTokens(user) });
 });
