@@ -109,10 +109,11 @@ Ownership check order: existence first (404), then ownership (403). A user reque
 | POST | `/auth/forgot-password` | None | Issues time-limited (10 min) reset token; stubs email to console. Always 200. |
 | POST | `/auth/reset-password` | None | Consumes reset token, sets new password, invalidates all sessions. |
 | POST | `/auth/verify-email` | None | Consumes 24 h email verification token; sets `isVerified = true`. |
+| POST | `/auth/resend-verification` | Bearer | Issues a new 24 h verification token for the current user; stubs email to console. 400 if already verified. |
 
 ### Tasks — `/api/tasks`
 
-All task routes require a valid Bearer token.
+All task routes require a valid Bearer token **and a verified email address** (403 until `/auth/verify-email` succeeds).
 
 | Method | Path | Access | Description |
 |---|---|---|---|
@@ -131,9 +132,9 @@ All user routes require a valid Bearer token.
 
 | Method | Path | Access | Description |
 |---|---|---|---|
-| GET | `/api/users` | **admin only** | List all users. Never returns password fields. |
+| GET | `/api/users` | **admin only** | List all users. Never returns password fields. Requires a verified email address. |
 | GET | `/api/users/me` | user, admin | Current user's profile. |
-| PATCH | `/api/users/me` | user, admin | Update `name` or `email`. Password changes → `/auth/reset-password`. Role changes blocked (403). |
+| PATCH | `/api/users/me` | user, admin | Update `name` or `email`. Changing `email` resets `isVerified` and issues a new verification token. Password changes → `/auth/reset-password`. Role changes blocked (403). |
 
 ---
 
@@ -146,7 +147,7 @@ All user routes require a valid Bearer token.
 | 204 | Deleted (no body) |
 | 400 | Malformed request / validation error |
 | 401 | **Unauthenticated** — missing, invalid, or expired token; bad credentials |
-| 403 | **Unauthorized** — authenticated but not permitted (wrong role or not owner) |
+| 403 | **Unauthorized** — authenticated but not permitted (wrong role, not owner, or email not verified) |
 | 404 | Resource not found |
 | 409 | Conflict — email already registered |
 | 429 | Rate limit exceeded |
