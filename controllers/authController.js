@@ -185,17 +185,20 @@ const verifyEmail = asyncHandler(async (req, res) => {
 
   const hashed = crypto.createHash('sha256').update(token).digest('hex');
 
-  const user = await User.findOne({
-    emailVerificationToken: hashed,
-    emailVerificationExpires: { $gt: Date.now() },
-  }).select('+emailVerificationToken +emailVerificationExpires');
+  // Atomic: if the token was replaced (e.g. by an email change) since it was
+  // issued, the filter no longer matches and the account stays unverified.
+  const user = await User.findOneAndUpdate(
+    {
+      emailVerificationToken: hashed,
+      emailVerificationExpires: { $gt: Date.now() },
+    },
+    {
+      $set: { isVerified: true },
+      $unset: { emailVerificationToken: '', emailVerificationExpires: '' },
+    }
+  );
 
   if (!user) throw new AppError('Invalid or expired verification token', 400);
-
-  user.isVerified = true;
-  user.emailVerificationToken = undefined;
-  user.emailVerificationExpires = undefined;
-  await user.save({ validateModifiedOnly: true });
 
   res.status(200).json({ status: 'success', data: { message: 'Email verified successfully' } });
 });

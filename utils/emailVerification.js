@@ -19,6 +19,9 @@ function makeToken() {
 function issueEmailVerification(user) {
   const { plain, hashed } = makeToken();
   user.isVerified = false;
+  // Force the write even if the loaded doc was already unverified, so a
+  // concurrent verify-email cannot leave the new address marked verified.
+  user.markModified('isVerified');
   user.emailVerificationToken = hashed;
   user.emailVerificationExpires = new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS);
 
