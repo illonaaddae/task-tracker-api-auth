@@ -38,7 +38,12 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
     throw new AppError('Token has been revoked', 401);
   }
 
-  req.user = { id: user._id.toString(), role: user.role, tokenVersion: user.tokenVersion };
+  req.user = {
+    id: user._id.toString(),
+    role: user.role,
+    tokenVersion: user.tokenVersion,
+    isVerified: user.isVerified,
+  };
   next();
 });
 

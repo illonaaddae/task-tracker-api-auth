@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/authMiddleware');
 const roleMiddleware = require('../middleware/roleMiddleware');
+const requireVerified = require('../middleware/requireVerified');
 const { listUsers, getMe, updateMe } = require('../controllers/userController');
 
 router.use(authMiddleware);
@@ -44,12 +45,12 @@ router.use(authMiddleware);
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Error' }
  *       403:
- *         description: Authenticated but not an admin
+ *         description: Authenticated but not an admin, or email not verified
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Error' }
  */
-router.get('/', roleMiddleware('admin'), listUsers);
+router.get('/', requireVerified, roleMiddleware('admin'), listUsers);
 
 /**
  * @swagger
@@ -89,8 +90,10 @@ router.get('/me', getMe);
  *     security:
  *       - bearerAuth: []
  *     description: >
- *       Allows updating `name` and/or `email`. Password changes must go through
- *       `/auth/reset-password`. Role changes are blocked (403).
+ *       Allows updating `name` and/or `email`. Changing `email` sets
+ *       `isVerified = false` and issues a new verification token; task routes
+ *       return 403 until the new address is verified. Password changes must go
+ *       through `/auth/reset-password`. Role changes are blocked (403).
  *     requestBody:
  *       required: true
  *       content:

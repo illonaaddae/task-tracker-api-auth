@@ -5,6 +5,11 @@ const User = require('../models/User');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { generateTokens, JWT_ALGORITHM, TOKEN_TYPES } = require('../utils/generateTokens');
+const {
+  makeToken,
+  issueEmailVerification,
+  sendVerificationEmail,
+} = require('../utils/emailVerification');
 const config = require('../config/env');
 const sendStubEmail = require('../utils/sendStubEmail');
 
@@ -39,16 +44,6 @@ function validationGuard(req) {
   }
 }
 
-/**
- * Generates a plain random token + its SHA-256 hash.
- * Store only the hash; send only the plain token to the user.
- */
-function makeToken() {
-  const plain = crypto.randomBytes(32).toString('hex');
-  const hashed = crypto.createHash('sha256').update(plain).digest('hex');
-  return { plain, hashed };
-}
-
 // ── Controllers ─────────────────────────────────────────────────────────────
 
 const register = [
@@ -61,22 +56,10 @@ const register = [
     const existing = await User.findOne({ email });
     if (existing) throw new AppError('Email already registered', 409);
 
-    const { plain, hashed } = makeToken();
-    const expiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 h
-
-    const user = await User.create({
-      name,
-      email,
-      password,
-      emailVerificationToken: hashed,
-      emailVerificationExpires: expiry,
-    });
-
-    sendStubEmail({
-      to: user.email,
-      subject: 'Verify your email',
-      body: `POST /auth/verify-email  { "token": "${plain}" }`,
-    });
+    const user = new User({ name, email, password });
+    const plain = issueEmailVerification(user);
+    await user.save();
+    sendVerificationEmail(user, plain);
 
     const tokens = generateTokens(user);
 
@@ -213,19 +196,44 @@ const verifyEmail = asyncHandler(async (req, res) => {
 
   const hashed = crypto.createHash('sha256').update(token).digest('hex');
 
-  const user = await User.findOne({
-    emailVerificationToken: hashed,
-    emailVerificationExpires: { $gt: Date.now() },
-  }).select('+emailVerificationToken +emailVerificationExpires');
+  // Atomic: if the token was replaced (e.g. by an email change) since it was
+  // issued, the filter no longer matches and the account stays unverified.
+  const user = await User.findOneAndUpdate(
+    {
+      emailVerificationToken: hashed,
+      emailVerificationExpires: { $gt: Date.now() },
+    },
+    {
+      $set: { isVerified: true },
+      $unset: { emailVerificationToken: '', emailVerificationExpires: '' },
+    }
+  );
 
   if (!user) throw new AppError('Invalid or expired verification token', 400);
-
-  user.isVerified = true;
-  user.emailVerificationToken = undefined;
-  user.emailVerificationExpires = undefined;
-  await user.save({ validateModifiedOnly: true });
 
   res.status(200).json({ status: 'success', data: { message: 'Email verified successfully' } });
 });
 
-module.exports = { register, login, refresh, logout, forgotPassword, resetPassword, verifyEmail };
+// POST /auth/resend-verification
+const resendVerification = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user.id);
+  if (!user) throw new AppError('User not found', 404);
+  if (user.isVerified) throw new AppError('Email address is already verified', 400);
+
+  const plain = issueEmailVerification(user);
+  await user.save({ validateModifiedOnly: true });
+  sendVerificationEmail(user, plain);
+
+  res.status(200).json({ status: 'success', data: { message: 'Verification email sent' } });
+});
+
+module.exports = {
+  register,
+  login,
+  refresh,
+  logout,
+  forgotPassword,
+  resetPassword,
+  verifyEmail,
+  resendVerification,
+};

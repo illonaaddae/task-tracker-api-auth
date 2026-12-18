@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/authMiddleware');
+const requireVerified = require('../middleware/requireVerified');
 const {
   getAllTasks,
   getTaskById,
@@ -10,14 +11,14 @@ const {
   deleteTask,
 } = require('../controllers/taskController');
 
-// All task routes require authentication
-router.use(authMiddleware);
+// All task routes require authentication and a verified email address
+router.use(authMiddleware, requireVerified);
 
 /**
  * @swagger
  * tags:
  *   name: Tasks
- *   description: Task management — users see only their own tasks; admins see all
+ *   description: Task management — users see only their own tasks; admins see all. Requires a verified email address (403 otherwise).
  */
 
 /**
