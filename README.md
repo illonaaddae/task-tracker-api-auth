@@ -32,7 +32,7 @@ cp .env.example .env
 | `DB_URI` | **Yes** | MongoDB connection string |
 | `JWT_SECRET` | **Yes** | Secret for signing access tokens (long random string) |
 | `JWT_EXPIRES_IN` | **Yes** | Access token lifetime, e.g. `1h` |
-| `JWT_REFRESH_SECRET` | **Yes** | Secret for signing refresh tokens (different from JWT_SECRET) |
+| `JWT_REFRESH_SECRET` | **Yes** | Secret for signing refresh tokens (must differ from JWT_SECRET — the server refuses to start if they match) |
 | `JWT_REFRESH_EXPIRES_IN` | **Yes** | Refresh token lifetime, e.g. `7d` |
 
 Generate secrets:
@@ -106,7 +106,7 @@ Ownership check order: existence first (404), then ownership (403). A user reque
 | POST | `/auth/login` | None | Authenticate; returns user + tokens. Always 401 on any credential failure (no field leak). |
 | POST | `/auth/refresh` | None | Exchange refresh token for new token pair (rotates refresh token). |
 | POST | `/auth/logout` | Bearer | Invalidates all tokens by bumping tokenVersion. |
-| POST | `/auth/forgot-password` | None | Issues time-limited (10 min) reset token; stubs email to console. Always 200. |
+| POST | `/auth/forgot-password` | None | Issues time-limited (10 min) reset token; stubs email to console (token printed only when `NODE_ENV=development` is set explicitly). Always 200. |
 | POST | `/auth/reset-password` | None | Consumes reset token, sets new password, invalidates all sessions. |
 | POST | `/auth/verify-email` | None | Consumes 24 h email verification token; sets `isVerified = true`. |
 | POST | `/auth/resend-verification` | Bearer | Issues a new 24 h verification token for the current user; stubs email to console. 400 if already verified. |

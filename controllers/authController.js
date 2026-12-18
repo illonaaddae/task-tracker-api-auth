@@ -4,9 +4,14 @@ const { body, validationResult } = require('express-validator');
 const User = require('../models/User');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
-const { generateTokens } = require('../utils/generateTokens');
-const { makeToken, issueEmailVerification } = require('../utils/emailVerification');
+const { generateTokens, JWT_ALGORITHM, TOKEN_TYPES } = require('../utils/generateTokens');
+const {
+  makeToken,
+  issueEmailVerification,
+  sendVerificationEmail,
+} = require('../utils/emailVerification');
 const config = require('../config/env');
+const sendStubEmail = require('../utils/sendStubEmail');
 
 // ── Validation rule sets ────────────────────────────────────────────────────
 
@@ -52,8 +57,9 @@ const register = [
     if (existing) throw new AppError('Email already registered', 409);
 
     const user = new User({ name, email, password });
-    issueEmailVerification(user);
+    const plain = issueEmailVerification(user);
     await user.save();
+    sendVerificationEmail(user, plain);
 
     const tokens = generateTokens(user);
 
@@ -93,24 +99,26 @@ const refresh = asyncHandler(async (req, res) => {
 
   let payload;
   try {
-    payload = jwt.verify(refreshToken, config.jwt.refreshSecret);
+    payload = jwt.verify(refreshToken, config.jwt.refreshSecret, { algorithms: [JWT_ALGORITHM] });
   } catch {
     throw new AppError('Invalid or expired refresh token', 401);
   }
 
-  const user = await User.findById(payload.id);
-  if (!user) throw new AppError('Invalid or expired refresh token', 401);
-
-  // Reject tokens issued before the last logout
-  if (payload.tokenVersion !== user.tokenVersion) {
+  if (payload.type !== TOKEN_TYPES.REFRESH) {
     throw new AppError('Invalid or expired refresh token', 401);
   }
 
-  // Rotate: bump version so consumed refresh token can never be reused.
+  // Rotate atomically: only the request whose tokenVersion still matches can
+  // bump it, so a refresh token can be redeemed at most once, even in parallel.
+  // Tokens issued before the last logout no longer match and are rejected.
   // Side effect: the prior access token is also immediately rejected.
   // Callers must use the new access token returned here.
-  user.tokenVersion += 1;
-  await user.save({ validateModifiedOnly: true });
+  const user = await User.findOneAndUpdate(
+    { _id: payload.id, tokenVersion: payload.tokenVersion },
+    { $inc: { tokenVersion: 1 } },
+    { returnDocument: 'after' }
+  );
+  if (!user) throw new AppError('Invalid or expired refresh token', 401);
 
   res.status(200).json({ status: 'success', data: generateTokens(user) });
 });
@@ -142,8 +150,11 @@ const forgotPassword = asyncHandler(async (req, res) => {
   user.passwordResetExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 min
   await user.save({ validateModifiedOnly: true });
 
-  // Stub: replace with real mailer in production
-  console.log(`[AUTH] Password reset link (stub): POST /auth/reset-password  { "token": "${plain}", "password": "<new>" }`);
+  sendStubEmail({
+    to: user.email,
+    subject: 'Reset your password',
+    body: `POST /auth/reset-password  { "token": "${plain}", "password": "<new>" }`,
+  });
 
   res.status(200).json({
     status: 'success',
@@ -209,8 +220,9 @@ const resendVerification = asyncHandler(async (req, res) => {
   if (!user) throw new AppError('User not found', 404);
   if (user.isVerified) throw new AppError('Email address is already verified', 400);
 
-  issueEmailVerification(user);
+  const plain = issueEmailVerification(user);
   await user.save({ validateModifiedOnly: true });
+  sendVerificationEmail(user, plain);
 
   res.status(200).json({ status: 'success', data: { message: 'Verification email sent' } });
 });

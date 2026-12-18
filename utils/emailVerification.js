@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const sendStubEmail = require('./sendStubEmail');
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000; // 24 h
 
@@ -13,8 +14,9 @@ function makeToken() {
 }
 
 /**
- * Marks the user unverified, stores a fresh hashed verification token on the
- * document (caller must save) and sends the plain token via the stub mailer.
+ * Marks the user unverified and stores a fresh hashed verification token on
+ * the document. The caller must save the document, then pass the returned
+ * plain token to sendVerificationEmail.
  */
 function issueEmailVerification(user) {
   const { plain, hashed } = makeToken();
@@ -25,8 +27,19 @@ function issueEmailVerification(user) {
   user.emailVerificationToken = hashed;
   user.emailVerificationExpires = new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS);
 
-  // Stub: replace with real mailer in production
-  console.log(`[AUTH] Verify email link (stub): POST /auth/verify-email  { "token": "${plain}" }`);
+  return plain;
 }
 
-module.exports = { makeToken, issueEmailVerification };
+/**
+ * Sends the verification token through the stub mailer, which prints the
+ * token only when NODE_ENV is 'development'.
+ */
+function sendVerificationEmail(user, plain) {
+  sendStubEmail({
+    to: user.email,
+    subject: 'Verify your email',
+    body: `POST /auth/verify-email  { "token": "${plain}" }`,
+  });
+}
+
+module.exports = { makeToken, issueEmailVerification, sendVerificationEmail };

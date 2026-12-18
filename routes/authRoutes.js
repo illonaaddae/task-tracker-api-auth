@@ -11,7 +11,7 @@ const {
   resendVerification,
 } = require('../controllers/authController');
 const authMiddleware = require('../middleware/authMiddleware');
-const { strictLimiter } = require('../middleware/rateLimiter');
+const { strictLimiter, refreshLimiter } = require('../middleware/rateLimiter');
 
 /**
  * @swagger
@@ -167,7 +167,7 @@ router.post('/login', strictLimiter, login);
  *           application/json:
  *             schema: { $ref: '#/components/schemas/Error' }
  */
-router.post('/refresh', refresh);
+router.post('/refresh', refreshLimiter, refresh);
 
 /**
  * @swagger

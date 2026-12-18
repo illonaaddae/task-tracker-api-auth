@@ -1,7 +1,7 @@
 const User = require('../models/User');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
-const { issueEmailVerification } = require('../utils/emailVerification');
+const { issueEmailVerification, sendVerificationEmail } = require('../utils/emailVerification');
 
 // GET /api/users — admin only
 const listUsers = asyncHandler(async (req, res) => {
@@ -50,14 +50,16 @@ const updateMe = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user.id);
   if (!user) throw new AppError('User not found', 404);
 
+  let verificationToken;
   if (updates.name !== undefined) user.name = updates.name;
   if (updates.email !== undefined && updates.email !== user.email) {
     user.email = updates.email;
     // New address is unproven — require re-verification before task access
-    issueEmailVerification(user);
+    verificationToken = issueEmailVerification(user);
   }
 
   await user.save({ validateModifiedOnly: true });
+  if (verificationToken) sendVerificationEmail(user, verificationToken);
 
   res.status(200).json({ status: 'success', data: { user } });
 });
