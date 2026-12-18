@@ -133,7 +133,7 @@ const refresh = asyncHandler(async (req, res) => {
   const user = await User.findOneAndUpdate(
     { _id: payload.id, tokenVersion: payload.tokenVersion },
     { $inc: { tokenVersion: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!user) throw new AppError('Invalid or expired refresh token', 401);
 
