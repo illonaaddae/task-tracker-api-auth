@@ -15,6 +15,12 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
+if (process.env.JWT_SECRET === process.env.JWT_REFRESH_SECRET) {
+  console.error('[FATAL] JWT_SECRET and JWT_REFRESH_SECRET must be different values.');
+  console.error('Use a separate long random secret for signing refresh tokens.');
+  process.exit(1);
+}
+
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
@@ -27,6 +33,8 @@ const config = {
   port: PORT,
   nodeEnv: NODE_ENV,
   isProduction: NODE_ENV === 'production',
+  // Explicit opt-in only: an unset NODE_ENV is not treated as development here.
+  isDevelopment: process.env.NODE_ENV === 'development',
   db: {
     uri: process.env.DB_URI,
   },
